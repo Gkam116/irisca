@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐱 Кот Ириска — Тамагочи</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px;
+    color: #eee;
+  }
+  #app {
+    width: 100%;
+    max-width: 540px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(12px);
+    border-radius: 24px;
+    padding: 24px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  h1 { text-align: center; font-size: 1.6rem; margin-bottom: 16px; }
+  h1 span { color: #ffb347; }
+
+  .screen { display: none; }
+  .screen.active { display: block; animation: fade .3s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: rgba(255,255,255,0.07);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  input, button, select { font-family: inherit; }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(0,0,0,0.25);
+    color: #fff;
+    font-size: 1rem;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  input:focus, select:focus { border-color: #ffb347; }
+
+  .btn {
+    display: inline-block;
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .95rem;
+    background: #ffb347;
+    color: #1a1a2e;
+    transition: .2s;
+  }
+  .btn:hover { background: #ffc76b; transform: translateY(-1px); }
+  .btn:active { transform: translateY(1px); }
+  .btn.secondary { background: rgba(255,255,255,0.12); color: #eee; }
+  .btn.secondary:hover { background: rgba(255,255,255,0.2); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  .err { color: #ff8080; font-size: .85rem; margin-top: 8px; min-height: 18px; }
+  .hint { font-size: .82rem; color: #aaa; margin-bottom: 8px; }
+  .sub { font-size: .8rem; color: #aaa; }
+
+  /* ===== Игра ===== */
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; font-size: .9rem; gap: 10px;
+  }
+  .topbar .user { color: #ffb347; font-weight: 600; }
+
+  .cat-stage {
+    position: relative;
+    height: 280px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #2b2b3d, #1b1b28 70%, #14141f);
+    overflow: hidden;
+    margin-bottom: 6px;
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .table-top {
+    position: absolute; top: 0; left: 4%; width: 74%; height: 52px;
+    background: linear-gradient(180deg, #9a4a22, #7a3517);
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 8px 18px rgba(0,0,0,.45);
+    z-index: 3;
+  }
+  .table-leg {
+    position: absolute; top: 50px; left: 65%; width: 22px; height: 150px;
+    background: linear-gradient(90deg, #8a3d1a, #6b2c12);
+    border-radius: 6px 6px 10px 10px;
+    z-index: 2;
+  }
+  .cat-wrap {
+    position: absolute; left: 14%; bottom: 0; width: 52%;
+    z-index: 1;
+    transform-origin: bottom center;
+    animation: idle 2.6s ease-in-out infinite;
+    filter: drop-shadow(0 10px 18px rgba(0,0,0,.5));
+  }
+  .cat-svg { width: 100%; height: auto; display: block; }
+  @keyframes idle {
+    0%,100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-5px) rotate(-1.5deg); }
+  }
+  .cat-wrap.happy { animation: happy .5s ease; }
+  @keyframes happy {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.08) rotate(3deg); }
+    100% { transform: scale(1); }
+  }
+  .cat-wrap.sleeping {
+    animation: none;
+    filter: brightness(.65) drop-shadow(0 10px 18px rgba(0,0,0,.5));
+  }
+  .sleep-mark {
+    position: absolute; right: 12%; top: 28%; font-size: 2rem;
+    opacity: 0; transition: .3s; z-index: 4;
+  }
+  .sleep-mark.show { opacity: 1; animation: float 1.8s ease-in-out infinite; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+  .speech {
+    min-height: 28px; font-size: .95rem; color: #ffd9a0;
+    margin: 6px 0 10px; font-style: italic; text-align: center;
+  }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: rgba(0,0,0,0.25); border-radius: 12px; padding: 10px 12px; }
+  .stat .label { font-size: .78rem; color: #aaa; display: flex; justify-content: space-between; }
+  .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 6px; transition: width .4s; }
+  .bar.hunger > i { background: linear-gradient(90deg,#ff9a3c,#ffd15c); }
+  .bar.happy > i { background: linear-gradient(90deg,#ff6b9d,#ffb347); }
+  .bar.clean > i { background: linear-gradient(90deg,#4dd0e1,#81e6d9); }
+  .bar.energy > i { background: linear-gradient(90deg,#7c6bff,#b39ddb); }
+
+  .resources { display: flex; gap: 10px; margin: 14px 0; }
+  .res {
+    flex: 1; text-align: center; background: rgba(0,0,0,.25);
+    border-radius: 12px; padding: 10px; font-size: .9rem;
+  }
+  .res b { display: block; font-size: 1.2rem; color: #ffb347; }
+  .res.food b { color: #ff9a3c; }
+
+  .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .actions .btn { width: 100%; padding: 14px; font-size: 1rem; }
+
+  /* ===== Друзья ===== */
+  .friend-card {
+    background: rgba(0,0,0,.22);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .friend-head {
+    display: flex; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 4px;
+  }
+  .trade-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .trade-row label { font-size: .85rem; color: #ccc; flex: 0 0 90px; }
+  .trade-row input { margin: 0; }
+  .trade-row .btn { flex: 0 0 auto; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+    background: #222; color: #fff; padding: 12px 20px; border-radius: 14px;
+    border: 1px solid #ffb347; opacity: 0; pointer-events: none;
+    transition: .3s; z-index: 100; font-size: .9rem; max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; bottom: 44px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================== ВХОД ================== -->
+  <div id="screen-auth" class="screen active">
+    <h1>🐱 Кот <span>Ириска</span></h1>
+    <div class="card">
+      <div class="hint">
+        Вход или регистрация. Аккаунт работает с любого устройства,
+        где открыт этот сайт. Пароль хранится в виде хеша.
+      </div>
+      <input id="authNick" type="text" placeholder="Ник (2–16 символов)" maxlength="16" autocomplete="username">
+      <input id="authPass" type="password" placeholder="Пароль (минимум 4 символа)" autocomplete="current-password">
+      <div class="btn-row">
+        <button class="btn" onclick="login()">Войти</button>
+        <button class="btn secondary" onclick="register()">Зарегистрироваться</button>
+      </div>
+      <div class="err" id="authErr"></div>
+    </div>
+  </div>
+
+  <!-- ================== ИГРА ================== -->
+  <div id="screen-game" class="screen">
+    <div class="topbar">
+      <span>Аккаунт: <span class="user" id="accName"></span></span>
+      <button class="btn secondary" onclick="logout()">⟵ Выйти</button>
+    </div>
+
+    <div class="cat-stage">
+      <div class="table-top"></div>
+      <div class="table-leg"></div>
+      <div class="cat-wrap" id="catWrap">
+        <svg class="cat-svg" viewBox="0 0 220 220" aria-label="Кот Ириска">
+          <!-- хвост -->
+          <path d="M165 170 C205 165, 205 125, 185 110"
+                fill="none" stroke="#8b9099" stroke-width="13" stroke-linecap="round"/>
+          <!-- тело -->
+          <ellipse cx="110" cy="160" rx="52" ry="46" fill="#8b9099"/>
+          <!-- белая грудка -->
+          <ellipse cx="110" cy="168" rx="30" ry="36" fill="#f7f7f7"/>
+          <!-- лапки -->
+          <ellipse cx="82" cy="198" rx="17" ry="10" fill="#f7f7f7"/>
+          <ellipse cx="138" cy="198" rx="17" ry="10" fill="#f7f7f7"/>
+          <!-- голова -->
+          <circle cx="110" cy="98" r="44" fill="#8b9099"/>
+          <!-- белая морда -->
+          <ellipse cx="110" cy="112" rx="22" ry="17" fill="#f7f7f7"/>
+          <!-- уши -->
+          <polygon points="76,68 86,32 106,58" fill="#8b9099"/>
+          <polygon points="144,68 134,32 114,58" fill="#8b9099"/>
+          <polygon points="83,64 89,44 100,60" fill="#f2b8c4"/>
+          <polygon points="137,64 131,44 120,60" fill="#f2b8c4"/>
+          <!-- глаза -->
+          <ellipse cx="94" cy="98" rx="8" ry="9" fill="#e6d36a"/>
+          <ellipse cx="126" cy="98" rx="8" ry="9" fill="#e6d36a"/>
+          <ellipse cx="94" cy="98" rx="3.2" ry="6" fill="#1f1f1f"/>
+          <ellipse cx="126" cy="98" rx="3.2" ry="6" fill="#1f1f1f"/>
+          <!-- нос -->
+          <polygon points="110,110 105,116 115,116" fill="#ef8fa0"/>
+          <!-- рот -->
+          <path d="M110 116 Q102 124 97 119 M110 116 Q118 124 123 119"
+                stroke="#555" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <!-- усы -->
+          <line x1="70" y1="110" x2="48" y2="106" stroke="#e8e8e8" stroke-width="1.5"/>
+          <line x1="70" y1="116" x2="48" y2="118" stroke="#e8e8e8" stroke-width="1.5"/>
+          <line x1="150" y1="110" x2="172" y2="106" stroke="#e8e8e8" stroke-width="1.5"/>
+          <line x1="150" y1="116" x2="172" y2="118" stroke="#e8e8e8" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="sleep-mark" id="sleepMark">💤</div>
+    </div>
+
+    <div class="speech" id="speech">Мур! Я Ириска!</div>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat">
+          <div class="label"><span>🍖 Голод</span><span id="v-hunger">0%</span></div>
+          <div class="bar hunger"><i id="b-hunger"></i></div>
+        </div>
+        <div class="stat">
+          <div class="label"><span>😊 Настроение</span><span id="v-happy">0%</span></div>
+          <div class="bar happy"><i id="b-happy"></i></div>
+        </div>
+        <div class="stat">
+          <div class="label"><span>🧼 Чистота</span><span id="v-clean">0%</span></div>
+          <div class="bar clean"><i id="b-clean"></i></div>
+        </div>
+        <div class="stat">
+          <div class="label"><span>⚡ Энергия</span><span id="v-energy">0%</span></div>
+          <div class="bar energy"><i id="b-energy"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="resources">
+      <div class="res food">🍖 Еда<b id="resFood">0</b></div>
+      <div class="res">🪙 Монеты<b id="resCoins">0</b></div>
+      <div class="res">🎁 Бонусы<b id="resBonuses">0</b></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" onclick="doAction('feed')">🍖 Покормить</button>
+      <button class="btn" onclick="doAction('clean')">🧼 Убрать</button>
+      <button class="btn" onclick="doAction('play')">🎾 Поиграть</button>
+      <button class="btn" onclick="doAction('sleep')">😴 Усыпить</button>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="hint">🛒 Магазин</div>
+      <div class="btn-row">
+        <button class="btn secondary" onclick="shop('food_coin')">🍖 Еда за 5 🪙</button>
+        <button class="btn secondary" onclick="shop('food_bonus')">🍖 Еда за 1 🎁</button>
+        <button class="btn secondary" onclick="shop('bonus_coin')">🎁 Бонус за 10 🪙</button>
+      </div>
+    </div>
+
+    <button class="btn secondary" style="width:100%" onclick="goFriends()">👥 Друзья и обмен</button>
+  </div>
+
+  <!-- ================== ДРУЗЬЯ ================== -->
+  <div id="screen-friends" class="screen">
+    <div class="topbar">
+      <span>👥 Друзья и обмен</span>
+      <button class="btn secondary" onclick="goGame()">⟵ К коту</button>
+    </div>
+
+    <div class="card">
+      <div class="hint">Добавить друга по нику (он должен быть зарегистрирован):</div>
+      <div class="trade-row">
+        <input id="friendNick" type="text" placeholder="Ник друга" maxlength="16">
+        <button class="btn" onclick="addFriend()">➕ В друзья</button>
+      </div>
+      <div class="err" id="friendErr"></div>
+    </div>
+
+    <div class="card">
+      <div class="hint">Входящие заявки:</div>
+      <div id="requestsList"></div>
+    </div>
+
+    <div class="card">
+      <div class="hint">Мои друзья:</div>
+      <div id="friendsList"></div>
+    </div>
+
+    <div class="card" id="tradeCard">
+      <div class="hint">Обмен с другом (еда / монеты / бонусы):</div>
+      <select id="tradeTarget"></select>
+      <div class="trade-row">
+        <label>🍖 Еда</label>
+        <input type="number" id="tradeFood" min="0" value="0">
+      </div>
+      <div class="trade-row">
+        <label>🪙 Монеты</label>
+        <input type="number" id="tradeCoins" min="0" value="0">
+      </div>
+      <div class="trade-row">
+        <label>🎁 Бонусы</label>
+        <input type="number" id="tradeBonuses" min="0" value="0">
+      </div>
+      <button class="btn" onclick="doTrade()">📤 Отправить обмен</button>
+      <div class="hint" id="tradeResult" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================== СОСТОЯНИЕ ================== */
+let token = localStorage.getItem('iriska_token') || null;
+let state = { user: null };
+let refreshing = false;
+
+/* ================== УТИЛИТЫ ================== */
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ================== API ================== */
+async function api(path, method = 'GET', body) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+
+  const res = await fetch('/api' + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || ('Ошибка ' + res.status));
+  return data;
+}
+
+/* ================== ВХОД / РЕГИСТРАЦИЯ ================== */
+async function register() {
+  const nickname = document.getElementById('authNick').value.trim();
+  const password = document.getElementById('authPass').value;
+  const err = document.getElementById('authErr');
+  err.textContent = '';
+
+  try {
+    const data = await api('/register', 'POST', { nickname, password });
+    token = data.token;
+    localStorage.setItem('iriska_token', token);
+    state.user = data.user;
+    document.getElementById('authPass').value = '';
+    enterGame();
+  } catch (e) {
+    err.textContent = e.message;
+  }
+}
+
+async function login() {
+  const nickname = document.getElementById('authNick').value.trim();
+  const password = document.getElementById('authPass').value;
+  const err = document.getElementById('authErr');
+  err.textContent = '';
+
+  try {
+    const data = await api('/login', 'POST', { nickname, password });
+    token = data.token;
+    localStorage.setItem('iriska_token', token);
+    state.user = data.user;
+    document.getElementById('authPass').value = '';
+    enterGame();
+  } catch (e) {
+    err.textContent = e.message;
+  }
+}
+
+async function logout() {
+  try { if (token) await api('/logout', 'POST'); } catch (e) {}
+  token = null;
+  localStorage.removeItem('iriska_token');
+  state.user = null;
+  document.getElementById('authErr').textContent = '';
+  showScreen('screen-auth');
+}
+
+/* ================== ИГРА ================== */
+function enterGame() {
+  showScreen('screen-game');
+  renderAll();
+  say('Мур! Я Ириска!');
+  refresh();
+}
+
+function goGame() {
+  showScreen('screen-game');
+  renderAll();
+  refresh();
+}
+
+function goFriends() {
+  showScreen('screen-friends');
+  renderFriendsLists();
+  refresh();
+}
+
+function setStat(name, val) {
+  document.getElementById('v-' + name).textContent = val + '%';
+  document.getElementById('b-' + name).style.width = val + '%';
+}
+
+function renderAll() {
+  if (!state.user) return;
+  const u = state.user;
+
+  document.getElementById('accName').textContent = u.nickname;
+  setStat('hunger', u.hunger);
+  setStat('happy', u.happy);
+  setStat('clean', u.clean);
+  setStat('energy', u.energy);
+
+  document.getElementById('resFood').textContent = u.food;
+  document.getElementById('resCoins').textContent = u.coins;
+  document.getElementById('resBonuses').textContent = u.bonuses;
+
+  const catWrap = document.getElementById('catWrap');
+  const sleeping = u.energy < 20;
+  catWrap.classList.toggle('sleeping', sleeping);
+  document.getElementById('sleepMark').classList.toggle('show', sleeping);
+
+  if (document.getElementById('screen-friends').classList.contains('active')) {
+    renderFriendsLists();
+  }
+}
+
+function say(text) {
+  if (!text) return;
+  document.getElementById('speech').textContent = text;
+  const cat = document.getElementById('catWrap');
+  if (cat.classList.contains('sleeping')) return;
+  cat.classList.remove('happy');
+  void cat.offsetWidth;
+  cat.classList.add('happy');
+  clearTimeout(say._t);
+  say._t = setTimeout(() => cat.classList.remove('happy'), 650);
+}
+
+async function refresh() {
+  if (!token) return;
+  try {
+    const data = await api('/me');
+    state.user = data.user;
+    renderAll();
+  } catch (e) {
+    if (e.message === 'Нужно войти') {
+      token = null;
+      localStorage.removeItem('iriska_token');
+      state.user = null;
+      showScreen('screen-auth');
+    }
+  }
+}
+
+async function doAction(action) {
+  try {
+    const data = await api('/action', 'POST', { action });
+    state.user = data.user;
+    renderAll();
+    say(data.message || '');
+  } catch (e) {
+    say(e.message);
+    toast(e.message);
+  }
+}
+
+async function shop(item) {
+  try {
+    const data = await api('/shop', 'POST', { item });
+    state.user = data.user;
+    renderAll();
+    toast(data.message || 'Готово');
+    if (document.getElementById('screen-game').classList.contains('active')) {
+      say(data.message || '');
+    }
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/* ================== ДРУЗЬЯ ================== */
+function renderFriendsLists() {
+  const u = state.user;
+  if (!u) return;
+
+  const reqDiv = document.getElementById('requestsList');
+  if (!u.requests || !u.requests.length) {
+    reqDiv.innerHTML = '<div class="hint">Нет входящих заявок</div>';
+  } else {
+    reqDiv.innerHTML = u.requests.map(n => `
+      <div class="friend-card">
+        <div style="margin-bottom:8px"><b>${escapeHtml(n)}</b> хочет стать другом</div>
+        <div class="btn-row">
+          <button class="btn" onclick="acceptFriend('${n}')">Принять</button>
+          <button class="btn secondary" onclick="declineFriend('${n}')">Отклонить</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const frDiv = document.getElementById('friendsList');
+  const friends = u.friendsInfo || [];
+  if (!friends.length) {
+    frDiv.innerHTML = '<div class="hint">Пока нет друзей. Добавьте по нику выше.</div>';
+  } else {
+    frDiv.innerHTML = friends.map(f => `
+      <div class="friend-card">
+        <div class="friend-head">
+          <b>🐱 ${escapeHtml(f.nickname)}</b>
+          <span class="sub">🍖 ${f.food} · 🪙 ${f.coins} · 🎁 ${f.bonuses}</span>
+        </div>
+        <div class="sub" style="margin-bottom:8px">
+          Голод ${f.hunger}% · Настроение ${f.happy}% ·
+          Чистота ${f.clean}% · Энергия ${f.energy}%
+        </div>
+        <button class="btn secondary" onclick="selectFriend('${f.nickname}')">Выбрать для обмена</button>
+      </div>
+    `).join('');
+  }
+
+  fillTradeSelect();
+}
+
+function fillTradeSelect() {
+  const sel = document.getElementById('tradeTarget');
+  const prev = sel.value;
+  const friends = (state.user && state.user.friendsInfo) || [];
+
+  sel.innerHTML = '';
+  if (!friends.length) {
+    const opt = document.createElement('option');
+    opt.textContent = '— нет друзей —';
+    opt.disabled = true;
+    opt.selected = true;
+    sel.appendChild(opt);
+    return;
+  }
+
+  friends.forEach(f => {
+    const opt = document.createElement('option');
+    opt.value = f.nickname;
+    opt.textContent = `${f.nickname} (🍖${f.food} 🪙${f.coins} 🎁${f.bonuses})`;
+    sel.appendChild(opt);
+  });
+
+  if (prev && friends.some(f => f.nickname === prev)) sel.value = prev;
+}
+
+function selectFriend(nick) {
+  document.getElementById('tradeTarget').value = nick;
+  document.getElementById('tradeCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Выбран друг: ' + nick);
+}
+
+async function addFriend() {
+  const nick = document.getElementById('friendNick').value.trim();
+  const err = document.getElementById('friendErr');
+  err.textContent = '';
+
+  if (!nick) {
+    err.textContent = 'Введите ник';
+    return;
+  }
+
+  try {
+    const data = await api('/friends/request', 'POST', { nickname: nick });
+    state.user = data.user;
+    document.getElementById('friendNick').value = '';
+    renderAll();
+    toast(data.message || 'Заявка отправлена');
+  } catch (e) {
+    err.textContent = e.message;
+  }
+}
+
+async function acceptFriend(nick) {
+  try {
+    const data = await api('/friends/accept', 'POST', { nickname: nick });
+    state.user = data.user;
+    renderAll();
+    toast(data.message || 'Принято');
+  } catch (e) {
+    document.getElementById('friendErr').textContent = e.message;
+    toast(e.message);
+  }
+}
+
+async function declineFriend(nick) {
+  try {
+    const data = await api('/friends/decline', 'POST', { nickname: nick });
+    state.user = data.user;
+    renderAll();
+    toast(data.message || 'Отклонено');
+  } catch (e) {
+    document.getElementById('friendErr').textContent = e.message;
+    toast(e.message);
+  }
+}
+
+/* ================== ОБМЕН ================== */
+async function doTrade() {
+  const to = document.getElementById('tradeTarget').value;
+  const food = parseInt(document.getElementById('tradeFood').value, 10) || 0;
+  const coins = parseInt(document.getElementById('tradeCoins').value, 10) || 0;
+  const bonuses = parseInt(document.getElementById('tradeBonuses').value, 10) || 0;
+  const resEl = document.getElementById('tradeResult');
+  resEl.textContent = '';
+
+  if (!to) {
+    toast('Выберите друга');
+    return;
+  }
+
+  try {
+    const data = await api('/trade', 'POST', { to, food, coins, bonuses });
+    state.user = data.user;
+    renderAll();
+    resEl.textContent = '✅ ' + (data.message || 'Отправлено');
+    document.getElementById('tradeFood').value = 0;
+    document.getElementById('tradeCoins').value = 0;
+    document.getElementById('tradeBonuses').value = 0;
+    toast('Обмен выполнен!');
+  } catch (e) {
+    resEl.textContent = '❌ ' + e.message;
+    toast(e.message);
+  }
+}
+
+/* ================== СТАРТ ================== */
+(async function init() {
+  if (!token) {
+    showScreen('screen-auth');
+    return;
+  }
+  try {
+    const data = await api('/me');
+    state.user = data.user;
+    enterGame();
+  } catch (e) {
+    token = null;
+    localStorage.removeItem('iriska_token');
+    showScreen('screen-auth');
+  }
+})();
+
+/* Автообновление раз в 5 секунд */
+setInterval(async () => {
+  if (!token || refreshing) return;
+  const active = document.querySelector('.screen.active');
+  if (!active) return;
+  if (active.id !== 'screen-game' && active.id !== 'screen-friends') return;
+
+  refreshing = true;
+  try { await refresh(); } finally { refreshing = false; }
+}, 5000);
+</script>
+</body>
+</html>
